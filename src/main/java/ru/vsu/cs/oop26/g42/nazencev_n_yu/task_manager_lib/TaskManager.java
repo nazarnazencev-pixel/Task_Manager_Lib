@@ -72,8 +72,7 @@ public class TaskManager {
         Event current = head;
 
         while (current != null) {
-            if (!current.isNotified()
-                    && currentTime >= current.getStartEvent()) {
+            if (!current.isNotified() && currentTime >= current.getStartEvent()) {
                 System.out.println("Напоминание: " + current.getDescription());
                 current.setNotified(true);
             }
