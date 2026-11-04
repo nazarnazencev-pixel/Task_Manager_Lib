@@ -1,70 +1,91 @@
 package ru.vsu.cs.oop26.g42.nazencev_n_yu.task_manager_lib;
 
 public class TaskManager {
+
+    private Event head;
+    private Event tail;
     private int size;
-    private int[] elements;
 
-    public class Event {
-        private int id;
-        private int start_event;
-        private int end_event;
-        private String description;
+    public TaskManager() {
+        head = null;
+        tail = null;
+        size = 0;
     }
 
-    private void resize(int n){
-        int[] a = new int[n];
-        for (int i = 0; i < Math.min(n, elements.length); i++){
-            a[i] = elements[i];
-        }
-        elements = a;
-    }
+    public void add(Event event) {
 
-    public void add(int id){
-        if(contains(id)){
+        if (contains(event.getId())) {
             return;
         }
-        if(size >= elements.length){
-            resize(elements.length + 10);
+
+        if (head == null) {
+            head = event;
+            tail = event;
+        } else {
+            tail.setNext(event);
+            event.setPrev(tail);
+            tail = event;
         }
 
-        elements[size] = id;
         size++;
     }
 
-    public void remove(int id){
-        int idx = indexOf(id);
+    public void remove(int id) {
 
-        if(idx < 0){
+        Event current = find(id);
+
+        if (current == null) {
             return;
         }
-
-        for(int i = idx; i < size-1; i++){
-            elements[i] = elements[i+1];
+        if (current.getPrev() != null) {
+            current.getPrev().setNext(current.getNext());
+        } else {
+            head = current.getNext();
         }
+        if (current.getNext() != null) {
+            current.getNext().setPrev(current.getPrev());
+        } else {
+            tail = current.getPrev();
+        }
+        current.setNext(null);
+        current.setPrev(null);
         size--;
     }
 
-    private int indexOf(int id){
-        for(int i = 0; i < size; i++){
-            if(elements[i] == id){
-                return  1;
+    public Event find(int id) {
+
+        Event current = head;
+        while (current != null) {
+            if (current.getId() == id) {
+                return current;
             }
+            current = current.getNext();
         }
-        return -1;
+        return null;
     }
 
-    public boolean contains(int v) {
-        return indexOf(v) >= 0;
+    public boolean contains(int id) {
+        return find(id) != null;
     }
 
-    public int size(){
+    public void checkEvents(long currentTime) {
+        Event current = head;
+
+        while (current != null) {
+            if (!current.isNotified()
+                    && currentTime >= current.getStartEvent()) {
+                System.out.println("Напоминание: " + current.getDescription());
+                current.setNotified(true);
+            }
+            current = current.getNext();
+        }
+    }
+
+    public int size() {
         return size;
     }
 
-    public String reminder(int v){
-        String a = "Напоминание";
-        return a;
+    public boolean isEmpty() {
+        return size == 0;
     }
-
-
 }
