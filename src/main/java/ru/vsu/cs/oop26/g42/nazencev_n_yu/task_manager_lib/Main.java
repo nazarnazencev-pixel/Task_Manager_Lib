@@ -130,8 +130,8 @@ public class Main {
     private static void addEvent() {
         String description = readRequiredLine("Описание: ");
 
-        long start = readTime("Начало Пример: 01.12.2026 15:30");
-        long end = readTime("Конец Пример: 01.12.2026 16:30");
+        long start = readTime("Начало Пример: 01.12.2026 15:30 ");
+        long end = readTime("Конец Пример: 01.12.2026 16:30 ");
 
         RepeatMode repeatMode = readRepeatMode();
 
