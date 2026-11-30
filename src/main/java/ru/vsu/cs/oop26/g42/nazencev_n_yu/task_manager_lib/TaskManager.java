@@ -2,8 +2,18 @@ package ru.vsu.cs.oop26.g42.nazencev_n_yu.task_manager_lib;
 
 public class TaskManager {
 
-    private Event head;
-    private Event tail;
+    private static class Node {
+        Event event;
+        Node next;
+        Node prev;
+
+        Node(Event event) {
+            this.event = event;
+        }
+    }
+
+    private Node head;
+    private Node tail;
     private int size;
 
     public TaskManager() {
@@ -14,17 +24,22 @@ public class TaskManager {
 
     public void add(Event event) {
 
+        if (event == null) {
+            throw new IllegalArgumentException("Событие не может быть null");
+        }
         if (contains(event.getId())) {
             return;
         }
 
+        Node node = new Node(event);
+
         if (head == null) {
-            head = event;
-            tail = event;
+            head = node;
+            tail = node;
         } else {
-            tail.setNext(event);
-            event.setPrev(tail);
-            tail = event;
+            tail.next = node;
+            node.prev = tail;
+            tail = node;
         }
 
         size++;
@@ -32,51 +47,57 @@ public class TaskManager {
 
     public void remove(int id) {
 
-        Event current = find(id);
+        Node current = findNode(id);
 
         if (current == null) {
             return;
         }
-        if (current.getPrev() != null) {
-            current.getPrev().setNext(current.getNext());
+        if (current.prev != null) {
+            current.prev.next = current.next;
         } else {
-            head = current.getNext();
+            head = current.next;
         }
-        if (current.getNext() != null) {
-            current.getNext().setPrev(current.getPrev());
+        if (current.next != null) {
+            current.next.prev = current.prev;
         } else {
-            tail = current.getPrev();
+            tail = current.prev;
         }
-        current.setNext(null);
-        current.setPrev(null);
+        current.next = null;
+        current.prev = null;
         size--;
     }
 
     public Event find(int id) {
+        Node node = findNode(id);
+        return node == null ? null : node.event;
+    }
 
-        Event current = head;
+    private Node findNode(int id) {
+
+        Node current = head;
         while (current != null) {
-            if (current.getId() == id) {
+            if (current.event.getId() == id) {
                 return current;
             }
-            current = current.getNext();
+            current = current.next;
         }
         return null;
     }
 
     public boolean contains(int id) {
-        return find(id) != null;
+        return findNode(id) != null;
     }
 
     public void checkEvents(long currentTime) {
-        Event current = head;
+        Node current = head;
 
         while (current != null) {
-            if (!current.isNotified() && currentTime >= current.getStartEvent()) {
-                System.out.println("Напоминание: " + current.getDescription());
-                current.setNotified(true);
+            Event event = current.event;
+            if (!event.isNotified() && currentTime >= event.getStartEvent()) {
+                System.out.println("Напоминание: " + event.getDescription());
+                event.setNotified(true);
             }
-            current = current.getNext();
+            current = current.next;
         }
     }
 

@@ -8,8 +8,6 @@ public class Event {
     private String description;
 
     private boolean notified;
-    private Event next;
-    private Event prev;
 
     public Event(int id, long startEvent, long endEvent, String description) {
 
@@ -22,8 +20,6 @@ public class Event {
         this.endEvent = endEvent;
         this.description = description;
         this.notified = false;
-        this.next = null;
-        this.prev = null;
     }
 
     public int getId() {
@@ -44,14 +40,6 @@ public class Event {
 
     public boolean isNotified() {
         return notified;
-    }
-
-    public Event getNext() {
-        return next;
-    }
-
-    public Event getPrev() {
-        return prev;
     }
 
     public void setStartEvent(long startEvent) {
@@ -76,13 +64,5 @@ public class Event {
 
     public void setNotified(boolean notified) {
         this.notified = notified;
-    }
-
-    void setNext(Event next) {
-        this.next = next;
-    }
-
-    void setPrev(Event prev) {
-        this.prev = prev;
     }
 }
