@@ -1,11 +1,6 @@
 package ru.vsu.cs.oop26.g42.nazencev_n_yu.task_manager_lib;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Queue;
-import java.util.function.Predicate;
+import java.time.LocalDateTime;
 
 public class TaskManager {
     private static class Node {
@@ -20,43 +15,23 @@ public class TaskManager {
 
     private Node head;
     private Node tail;
-
     private int size;
     private int nextId;
 
-    /**
-     * Очередь уведомлений.
-     *
-     * Важно:
-     * фоновый поток НЕ печатает уведомления сам.
-     * Он только добавляет текст сюда.
-     *
-     * Main потом забирает уведомления и печатает их в безопасный момент.
-     */
-    private final Queue<String> notificationQueue;
+    // сюда фоновый поток складывает текст, печатает его потом main
+    private final StringBuilder pending;
 
     public TaskManager() {
-        this.head = null;
-        this.tail = null;
-        this.size = 0;
-        this.nextId = 1;
-        this.notificationQueue = new ArrayDeque<>();
+        head = null;
+        tail = null;
+        size = 0;
+        nextId = 1;
+        pending = new StringBuilder();
     }
 
-    public synchronized Event create(
-            long startEvent,
-            long endEvent,
-            String description,
-            RepeatMode repeatMode
-    ) {
-        Event event = new Event(
-                nextId++,
-                startEvent,
-                endEvent,
-                description,
-                repeatMode
-        );
-
+    public synchronized Event create(long start, long end,
+                                     String description, RepeatMode mode) {
+        Event event = new Event(nextId++, start, end, description, mode);
         add(event);
         return event;
     }
@@ -65,15 +40,11 @@ public class TaskManager {
         if (event == null) {
             throw new IllegalArgumentException("Событие не может быть null");
         }
-
         if (contains(event.getId())) {
             throw new IllegalArgumentException(
-                    "Событие с id=" + event.getId() + " уже существует"
-            );
+                    "Событие с id=" + event.getId() + " уже существует");
         }
-
         Node node = new Node(event);
-
         if (head == null) {
             head = node;
             tail = node;
@@ -82,9 +53,7 @@ public class TaskManager {
             node.prev = tail;
             tail = node;
         }
-
         size++;
-
         if (event.getId() >= nextId) {
             nextId = event.getId() + 1;
         }
@@ -92,26 +61,21 @@ public class TaskManager {
 
     public synchronized boolean remove(int id) {
         Node current = findNode(id);
-
         if (current == null) {
             return false;
         }
-
         if (current.prev != null) {
             current.prev.next = current.next;
         } else {
             head = current.next;
         }
-
         if (current.next != null) {
             current.next.prev = current.prev;
         } else {
             tail = current.prev;
         }
-
         current.next = null;
         current.prev = null;
-
         size--;
         return true;
     }
@@ -123,15 +87,12 @@ public class TaskManager {
 
     private Node findNode(int id) {
         Node current = head;
-
         while (current != null) {
             if (current.event.getId() == id) {
                 return current;
             }
-
             current = current.next;
         }
-
         return null;
     }
 
@@ -139,126 +100,134 @@ public class TaskManager {
         return findNode(id) != null;
     }
 
-    /**
-     * Проверяет события.
-     *
-     * Этот метод можно вызывать из фонового потока.
-     * Он НЕ печатает в консоль.
-     */
-    public synchronized void checkEvents(long currentTime) {
+    // вызывается из фонового потока, в консоль не пишет
+    public synchronized void checkEvents(long now) {
         Node current = head;
-
         while (current != null) {
             Event event = current.event;
 
-            /*
-             * Если событие повторяющееся и его текущее окно уже закончилось,
-             * переносим его на ближайшее актуальное окно.
-             */
-            if (event.isRepeating() && currentTime > event.getEndEvent()) {
-                advanceRepeatingEvent(event, currentTime);
+            if (event.isRepeating() && now > event.getEndEvent()) {
+                advance(event, now);
             }
 
-            /*
-             * Если начало наступило, а уведомление ещё не показывали,
-             * кладём уведомление в очередь.
-             */
-            if (!event.isNotified() && currentTime >= event.getStartEvent()) {
+            if (!event.isNotified() && now >= event.getStartEvent()) {
                 event.setNotified(true);
-                notificationQueue.add(buildNotificationText(event));
+                pending.append("Напоминание: [")
+                        .append(event.getId()).append("] ")
+                        .append(event.getDescription())
+                        .append(" | идёт до ")
+                        .append(Event.formatTime(event.getEndEvent()));
+                if (event.isRepeating()) {
+                    pending.append(" | повтор: ").append(event.getRepeatMode().getTitle());
+                }
+                pending.append('\n');
             }
 
             current = current.next;
         }
     }
 
-    private void advanceRepeatingEvent(Event event, long currentTime) {
-        RepeatMode repeatMode = event.getRepeatMode();
+    // переносим окно события на ближайший повтор, который ещё не закончился
+    private void advance(Event event, long now) {
+        LocalDateTime start = Event.toDateTime(event.getStartEvent());
+        LocalDateTime end = Event.toDateTime(event.getEndEvent());
 
-        if (repeatMode == RepeatMode.NONE) {
-            return;
+        // если программу долго не запускали, повторов может накопиться много
+        int guard = 0;
+        while (Event.toMillis(end) < now && guard < 100000) {
+            start = plusInterval(start, event.getRepeatMode());
+            end = plusInterval(end, event.getRepeatMode());
+            guard++;
         }
 
-        long interval = repeatMode.getIntervalMillis();
-
-        if (interval <= 0) {
-            return;
-        }
-
-        long duration = event.getEndEvent() - event.getStartEvent();
-
-        /*
-         * Защита от странной ситуации:
-         * например, событие длится 2 часа, а повтор стоит "каждую минуту".
-         *
-         * Чтобы окна не накладывались, увеличиваем шаг переноса.
-         */
-        long step = interval;
-
-        if (duration >= interval) {
-            long count = duration / interval + 1;
-            step = count * interval;
-        }
-
-        long newStart = event.getStartEvent();
-        long newEnd = event.getEndEvent();
-
-        while (newEnd < currentTime) {
-            newStart += step;
-            newEnd = newStart + duration;
-        }
-
-        event.setTimes(newStart, newEnd);
+        event.setTimes(Event.toMillis(start), Event.toMillis(end));
         event.setNotified(false);
     }
 
-    private String buildNotificationText(Event event) {
-        String repeatText = event.isRepeating()
-                ? " | повтор: " + event.getRepeatMode().getTitle()
-                : "";
-
-        return String.format(
-                "НАПОМИНАНИЕ: [%d] %s | идёт до %s%s",
-                event.getId(),
-                event.getDescription(),
-                Event.formatTime(event.getEndEvent()),
-                repeatText
-        );
-    }
-
-    /**
-     * Main вызывает этот метод после завершения ввода.
-     */
-    public synchronized List<String> drainNotifications() {
-        List<String> result = new ArrayList<>(notificationQueue);
-        notificationQueue.clear();
-        return result;
-    }
-
-    public synchronized List<Event> getAllSorted() {
-        List<Event> result = new ArrayList<>();
-
-        Node current = head;
-
-        while (current != null) {
-            result.add(current.event);
-            current = current.next;
+    private LocalDateTime plusInterval(LocalDateTime time, RepeatMode mode) {
+        switch (mode) {
+            case MINUTELY:
+                return time.plusMinutes(1);
+            case HOURLY:
+                return time.plusHours(1);
+            case DAILY:
+                return time.plusDays(1);
+            default:
+                return time;
         }
-
-        result.sort(Comparator.comparingLong(Event::getStartEvent));
-        return result;
     }
 
-    public synchronized List<Event> filter(Predicate<Event> predicate) {
-        List<Event> result = new ArrayList<>();
+    public synchronized String takeNotifications() {
+        if (pending.length() == 0) {
+            return "";
+        }
+        String text = pending.toString();
+        pending.setLength(0);
+        return text;
+    }
 
-        for (Event event : getAllSorted()) {
-            if (predicate.test(event)) {
-                result.add(event);
+    // сортировка вставкой, событий обычно немного
+    public synchronized Event[] getAllSorted() {
+        Event[] array = toArray();
+        for (int i = 1; i < array.length; i++) {
+            Event key = array[i];
+            int j = i - 1;
+            while (j >= 0 && array[j].getStartEvent() > key.getStartEvent()) {
+                array[j + 1] = array[j];
+                j--;
+            }
+            array[j + 1] = key;
+        }
+        return array;
+    }
+
+    // 0 - все, 1 - предстоящие, 2 - идут сейчас,
+    // 3 - завершённые, 4 - повторяющиеся, 5 - на сегодня
+    public synchronized Event[] filter(int filterCode, long now) {
+        Event[] all = getAllSorted();
+        Event[] buffer = new Event[all.length];
+        int count = 0;
+
+        for (int i = 0; i < all.length; i++) {
+            if (matches(all[i], filterCode, now)) {
+                buffer[count++] = all[i];
             }
         }
 
+        Event[] result = new Event[count];
+        for (int i = 0; i < count; i++) {
+            result[i] = buffer[i];
+        }
         return result;
+    }
+
+    private boolean matches(Event event, int filterCode, long now) {
+        switch (filterCode) {
+            case 1:
+                return event.getStatus(now) == TaskStatus.UPCOMING;
+            case 2:
+                return event.getStatus(now) == TaskStatus.ACTIVE;
+            case 3:
+                return event.getStatus(now) == TaskStatus.FINISHED;
+            case 4:
+                return event.isRepeating();
+            case 5:
+                return Event.toDateTime(event.getStartEvent())
+                        .toLocalDate().equals(LocalDateTime.now().toLocalDate());
+            default:
+                return true;
+        }
+    }
+
+    private Event[] toArray() {
+        Event[] array = new Event[size];
+        Node current = head;
+        int i = 0;
+        while (current != null) {
+            array[i++] = current.event;
+            current = current.next;
+        }
+        return array;
     }
 
     public synchronized int size() {
