@@ -6,8 +6,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 public class Event {
-    public static final DateTimeFormatter FORMATTER =
-            DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+    public static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private final int id;
     private long startEvent;
@@ -16,9 +15,6 @@ public class Event {
     private boolean notified;
     private RepeatMode repeatMode;
 
-    public Event(int id, long startEvent, long endEvent, String description) {
-        this(id, startEvent, endEvent, description, RepeatMode.NONE);
-    }
 
     public Event(int id, long startEvent, long endEvent,
                  String description, RepeatMode repeatMode) {
