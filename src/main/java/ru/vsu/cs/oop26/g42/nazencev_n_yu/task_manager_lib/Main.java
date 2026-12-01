@@ -96,8 +96,8 @@ public class Main {
 
     private static void addEvent() {
         String description = readRequired("Описание: ");
-        long start = readTime("Начало: ");
-        long end = readTime("Конец: ");
+        long start = readTime("Начало например 02.12.2026 15:30 : ");
+        long end = readTime("Конец например 02.12.2026 15:35: ");
         RepeatMode mode = readRepeatMode();
 
         Event event = MANAGER.create(start, end, description, mode);
