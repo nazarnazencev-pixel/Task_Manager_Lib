@@ -3,6 +3,7 @@ package ru.vsu.cs.oop26.g42.nazencev_n_yu.task_manager_lib;
 import java.time.LocalDateTime;
 
 public class TaskManager {
+
     private static class Node {
         Event event;
         Node next;
@@ -18,31 +19,28 @@ public class TaskManager {
     private int size;
     private int nextId;
 
-    // сюда фоновый поток складывает текст, печатает его потом main
-    private final StringBuilder pending;
+    private final StringBuffer pending;
 
     public TaskManager() {
         head = null;
         tail = null;
         size = 0;
         nextId = 1;
-        pending = new StringBuilder();
+        pending = new StringBuffer();
     }
 
-    public synchronized Event create(long start, long end,
-                                     String description, RepeatMode mode) {
+    public Event create(long start, long end, String description, RepeatMode mode) {
         Event event = new Event(nextId++, start, end, description, mode);
         add(event);
         return event;
     }
 
-    public synchronized void add(Event event) {
+    public void add(Event event) {
         if (event == null) {
             throw new IllegalArgumentException("Событие не может быть null");
         }
         if (contains(event.getId())) {
-            throw new IllegalArgumentException(
-                    "Событие с id=" + event.getId() + " уже существует");
+            throw new IllegalArgumentException("Событие с id=" + event.getId() + " уже существует");
         }
         Node node = new Node(event);
         if (head == null) {
@@ -59,7 +57,7 @@ public class TaskManager {
         }
     }
 
-    public synchronized boolean remove(int id) {
+    public boolean remove(int id) {
         Node current = findNode(id);
         if (current == null) {
             return false;
@@ -80,7 +78,7 @@ public class TaskManager {
         return true;
     }
 
-    public synchronized Event find(int id) {
+    public Event find(int id) {
         Node node = findNode(id);
         return node == null ? null : node.event;
     }
@@ -96,22 +94,22 @@ public class TaskManager {
         return null;
     }
 
-    public synchronized boolean contains(int id) {
+    public boolean contains(int id) {
         return findNode(id) != null;
     }
 
-    // вызывается из фонового потока, в консоль не пишет
-    public synchronized void checkEvents(long now) {
+    public Event[] checkEvents(long now) {
+        java.util.List<Event> fired = new java.util.ArrayList<>();
         Node current = head;
         while (current != null) {
             Event event = current.event;
-
             if (event.isRepeating() && now > event.getEndEvent()) {
                 advance(event, now);
             }
-
             if (!event.isNotified() && now >= event.getStartEvent()) {
                 event.setNotified(true);
+                fired.add(event);
+
                 pending.append("Напоминание: [")
                         .append(event.getId()).append("] ")
                         .append(event.getDescription())
@@ -122,24 +120,20 @@ public class TaskManager {
                 }
                 pending.append('\n');
             }
-
             current = current.next;
         }
+        return fired.toArray(new Event[0]);
     }
 
-    // переносим окно события на ближайший повтор, который ещё не закончился
     private void advance(Event event, long now) {
         LocalDateTime start = Event.toDateTime(event.getStartEvent());
         LocalDateTime end = Event.toDateTime(event.getEndEvent());
-
-        // если программу долго не запускали, повторов может накопиться много
         int guard = 0;
         while (Event.toMillis(end) < now && guard < 100000) {
             start = plusInterval(start, event.getRepeatMode());
             end = plusInterval(end, event.getRepeatMode());
             guard++;
         }
-
         event.setTimes(Event.toMillis(start), Event.toMillis(end));
         event.setNotified(false);
     }
@@ -166,8 +160,7 @@ public class TaskManager {
         return text;
     }
 
-    // сортировка вставкой, событий обычно немного
-    public synchronized Event[] getAllSorted() {
+    public Event[] getAllSorted() {
         Event[] array = toArray();
         for (int i = 1; i < array.length; i++) {
             Event key = array[i];
@@ -181,19 +174,15 @@ public class TaskManager {
         return array;
     }
 
-    // 0 - все, 1 - предстоящие, 2 - идут сейчас,
-    // 3 - завершённые, 4 - повторяющиеся, 5 - на сегодня
-    public synchronized Event[] filter(int filterCode, long now) {
+    public Event[] filter(int filterCode, long now) {
         Event[] all = getAllSorted();
         Event[] buffer = new Event[all.length];
         int count = 0;
-
         for (int i = 0; i < all.length; i++) {
             if (matches(all[i], filterCode, now)) {
                 buffer[count++] = all[i];
             }
         }
-
         Event[] result = new Event[count];
         for (int i = 0; i < count; i++) {
             result[i] = buffer[i];
@@ -213,7 +202,8 @@ public class TaskManager {
                 return event.isRepeating();
             case 5:
                 return Event.toDateTime(event.getStartEvent())
-                        .toLocalDate().equals(LocalDateTime.now().toLocalDate());
+                        .toLocalDate()
+                        .equals(Event.toDateTime(now).toLocalDate());
             default:
                 return true;
         }
@@ -230,11 +220,11 @@ public class TaskManager {
         return array;
     }
 
-    public synchronized int size() {
+    public int size() {
         return size;
     }
 
-    public synchronized boolean isEmpty() {
+    public boolean isEmpty() {
         return size == 0;
     }
 }

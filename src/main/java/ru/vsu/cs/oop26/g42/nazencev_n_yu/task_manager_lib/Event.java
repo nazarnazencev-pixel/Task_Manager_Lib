@@ -1,11 +1,10 @@
 package ru.vsu.cs.oop26.g42.nazencev_n_yu.task_manager_lib;
 
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
+import java.time.*;
+import java.time.format.*;
 
 public class Event {
+
     public static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private final int id;
@@ -15,12 +14,9 @@ public class Event {
     private boolean notified;
     private RepeatMode repeatMode;
 
-
-    public Event(int id, long startEvent, long endEvent,
-                 String description, RepeatMode repeatMode) {
+    public Event(int id, long startEvent, long endEvent, String description, RepeatMode repeatMode) {
         if (endEvent < startEvent) {
-            throw new IllegalArgumentException(
-                    "Время окончания не может быть раньше времени начала");
+            throw new IllegalArgumentException("Время окончания не может быть раньше времени начала");
         }
         if (description == null || description.trim().isEmpty()) {
             throw new IllegalArgumentException("Описание не может быть пустым");
@@ -36,36 +32,28 @@ public class Event {
     public int getId() {
         return id;
     }
-
     public long getStartEvent() {
         return startEvent;
     }
-
     public long getEndEvent() {
         return endEvent;
     }
-
     public String getDescription() {
         return description;
     }
-
     public boolean isNotified() {
         return notified;
     }
-
     public RepeatMode getRepeatMode() {
         return repeatMode;
     }
-
     public boolean isRepeating() {
         return repeatMode != RepeatMode.NONE;
     }
 
-    // время меняем сразу с двух сторон, иначе start может стать больше end
     public void setTimes(long startEvent, long endEvent) {
         if (endEvent < startEvent) {
-            throw new IllegalArgumentException(
-                    "Время окончания не может быть раньше времени начала");
+            throw new IllegalArgumentException("Время окончания не может быть раньше времени начала");
         }
         this.startEvent = startEvent;
         this.endEvent = endEvent;
@@ -88,12 +76,8 @@ public class Event {
     }
 
     public TaskStatus getStatus(long now) {
-        if (now < startEvent) {
-            return TaskStatus.UPCOMING;
-        }
-        if (now <= endEvent) {
-            return TaskStatus.ACTIVE;
-        }
+        if (now < startEvent) return TaskStatus.UPCOMING;
+        if (now <= endEvent) return TaskStatus.ACTIVE;
         return TaskStatus.FINISHED;
     }
 
@@ -109,14 +93,4 @@ public class Event {
         return toDateTime(millis).format(FORMATTER);
     }
 
-    @Override
-    public String toString() {
-        String repeat = repeatMode == RepeatMode.NONE
-                ? ""
-                : " | повтор: " + repeatMode.getTitle();
-        return "[" + id + "] " + description
-                + " | " + formatTime(startEvent)
-                + " — " + formatTime(endEvent)
-                + repeat;
-    }
 }
