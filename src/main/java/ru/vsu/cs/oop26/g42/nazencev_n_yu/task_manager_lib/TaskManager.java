@@ -1,6 +1,9 @@
 package ru.vsu.cs.oop26.g42.nazencev_n_yu.task_manager_lib;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
 
 public class TaskManager {
 
@@ -99,30 +102,38 @@ public class TaskManager {
     }
 
     public Event[] checkEvents(long now) {
-        java.util.List<Event> fired = new java.util.ArrayList<>();
+        List<Event> fired = new ArrayList<>();
+
         Node current = head;
+
         while (current != null) {
             Event event = current.event;
+
+            // Обновляем время повторяющегося события
             if (event.isRepeating() && now > event.getEndEvent()) {
                 advance(event, now);
             }
+
+            // Проверяем, наступило ли событие
             if (!event.isNotified() && now >= event.getStartEvent()) {
                 event.setNotified(true);
                 fired.add(event);
-
-                pending.append("Напоминание: [")
-                        .append(event.getId()).append("] ")
-                        .append(event.getDescription())
-                        .append(" | идёт до ")
-                        .append(Event.formatTime(event.getEndEvent()));
-                if (event.isRepeating()) {
-                    pending.append(" | повтор: ").append(event.getRepeatMode().getTitle());
-                }
-                pending.append('\n');
             }
+
             current = current.next;
         }
-        return fired.toArray(new Event[0]);
+
+        Event[] result = fired.toArray(new Event[0]);
+
+        appendPending(result);
+
+        return result;
+    }
+
+    private void appendPending(Event[] events) {
+        for (Event event : events) {
+            pending.append(event.toString()).append('\n');
+        }
     }
 
     private void advance(Event event, long now) {

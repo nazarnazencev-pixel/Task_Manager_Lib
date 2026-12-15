@@ -92,5 +92,22 @@ public class Event {
     public static String formatTime(long millis) {
         return toDateTime(millis).format(FORMATTER);
     }
+    @Override
+    public String toString() {
+        StringBuilder result = new StringBuilder();
+
+        result.append("Напоминание: [")
+                .append(id).append("] ")
+                .append(description)
+                .append(" | идёт до ")
+                .append(formatTime(endEvent));
+
+        if (isRepeating()) {
+            result.append(" | повтор: ")
+                    .append(repeatMode.name());
+        }
+
+        return result.toString();
+    }
 
 }
