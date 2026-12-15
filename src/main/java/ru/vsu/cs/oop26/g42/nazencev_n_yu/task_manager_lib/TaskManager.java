@@ -109,12 +109,10 @@ public class TaskManager {
         while (current != null) {
             Event event = current.event;
 
-            // Обновляем время повторяющегося события
             if (event.isRepeating() && now > event.getEndEvent()) {
                 advance(event, now);
             }
 
-            // Проверяем, наступило ли событие
             if (!event.isNotified() && now >= event.getStartEvent()) {
                 event.setNotified(true);
                 fired.add(event);
@@ -163,7 +161,7 @@ public class TaskManager {
     }
 
     public synchronized String takeNotifications() {
-        if (pending.length() == 0) {
+        if (pending.isEmpty()) {
             return "";
         }
         String text = pending.toString();
@@ -185,36 +183,46 @@ public class TaskManager {
         return array;
     }
 
-    public Event[] filter(int filterCode, long now) {
+    public Event[] filter(TaskFilter filter, long now) {
         Event[] all = getAllSorted();
         Event[] buffer = new Event[all.length];
+
         int count = 0;
-        for (int i = 0; i < all.length; i++) {
-            if (matches(all[i], filterCode, now)) {
-                buffer[count++] = all[i];
+
+        for (Event event : all) {
+            if (matches(event, filter, now)) {
+                buffer[count++] = event;
             }
         }
+
         Event[] result = new Event[count];
+
         for (int i = 0; i < count; i++) {
             result[i] = buffer[i];
         }
+
         return result;
     }
 
-    private boolean matches(Event event, int filterCode, long now) {
-        switch (filterCode) {
-            case 1:
+    private boolean matches(Event event, TaskFilter filter, long now) {
+        switch (filter) {
+            case UPCOMING:
                 return event.getStatus(now) == TaskStatus.UPCOMING;
-            case 2:
+
+            case ACTIVE:
                 return event.getStatus(now) == TaskStatus.ACTIVE;
-            case 3:
+
+            case FINISHED:
                 return event.getStatus(now) == TaskStatus.FINISHED;
-            case 4:
+
+            case REPEATING:
                 return event.isRepeating();
-            case 5:
+
+            case TODAY:
                 return Event.toDateTime(event.getStartEvent())
                         .toLocalDate()
                         .equals(Event.toDateTime(now).toLocalDate());
+
             default:
                 return true;
         }
