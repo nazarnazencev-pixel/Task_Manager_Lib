@@ -39,7 +39,7 @@ public class Event {
         return endEvent;
     }
     public String getDescription() {
-        return description;
+        return new String(description);
     }
     public boolean isNotified() {
         return notified;
