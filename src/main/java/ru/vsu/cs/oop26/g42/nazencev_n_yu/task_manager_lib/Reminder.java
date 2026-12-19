@@ -20,6 +20,14 @@ public class Reminder {
         return true;
     }
 
+    public boolean addAt(LocalDateTime eventStart, LocalDateTime remindAt) {
+        long minutes = Duration.between(remindAt, eventStart).toMinutes();
+        if (minutes <= 0) {
+            throw new IllegalArgumentException("Напоминание должно быть раньше начала события хотя бы на минуту");
+        }
+        return add(minutes, ChronoUnit.MINUTES);
+    }
+
     public boolean remove(long beforeTime, ChronoUnit typeOftime) {
         return intervals.remove(new ReminderInterval(beforeTime, typeOftime));
     }
