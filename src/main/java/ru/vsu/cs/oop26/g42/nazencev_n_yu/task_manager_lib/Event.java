@@ -5,9 +5,6 @@ import java.time.format.*;
 
 public class Event {
 
-    public static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
-
-
     private final int id;
     private LocalDateTime startEvent;
     private LocalDateTime endEvent;
@@ -35,12 +32,6 @@ public class Event {
     public String getDescription() {
         return new String(description);
     }
-    public LocalDateTime getStart(){
-        return getStart();
-    }
-    public LocalDateTime getEnd(){
-        return getEnd();
-    }
 
     public void setTimes(LocalDateTime startEvent, LocalDateTime endEvent) {
         if (endEvent.isBefore(startEvent)) {
@@ -55,6 +46,13 @@ public class Event {
             throw new IllegalArgumentException("Описание не может быть пустым");
         }
         this.description = description.trim();
+    }
+
+    //Связывание Event и Reminder
+    private final Reminder reminder = new Reminder();
+
+    public Reminder getReminder() {
+        return reminder;
     }
 
 

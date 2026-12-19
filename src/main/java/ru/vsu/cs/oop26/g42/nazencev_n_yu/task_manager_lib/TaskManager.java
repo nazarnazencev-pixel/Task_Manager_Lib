@@ -38,12 +38,12 @@ public class TaskManager {
         }
         List<Event> result = new ArrayList<>();
         for (Event event : events) {
-            if (!event.getStart().isAfter(to) && !event.getEnd().isBefore(from)) {
+            if (!event.getStartEvent().isAfter(to) && !event.getEndEvent().isBefore(from)) {
                 result.add(event);
             }
         }
 
-        result.sort(Comparator.comparing(Event::getStart));
+        result.sort(Comparator.comparing(Event::getStartEvent));
         return result;
     }
 
