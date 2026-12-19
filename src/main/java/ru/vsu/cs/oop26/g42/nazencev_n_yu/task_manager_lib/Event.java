@@ -7,15 +7,14 @@ public class Event {
 
     public static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
-    private final int id;
-    private long startEvent;
-    private long endEvent;
-    private String description;
-    private boolean notified;
-    private RepeatMode repeatMode;
 
-    public Event(int id, long startEvent, long endEvent, String description, RepeatMode repeatMode) {
-        if (endEvent < startEvent) {
+    private final int id;
+    private LocalDateTime startEvent;
+    private LocalDateTime endEvent;
+    private String description;
+
+    public Event(int id, LocalDateTime startEvent, LocalDateTime endEvent, String description) {
+        if (endEvent.isBefore(startEvent)) {
             throw new IllegalArgumentException("Время окончания не может быть раньше времени начала");
         }
         if (description == null || description.trim().isEmpty()) {
@@ -25,39 +24,30 @@ public class Event {
         this.startEvent = startEvent;
         this.endEvent = endEvent;
         this.description = description.trim();
-        this.notified = false;
-        this.repeatMode = repeatMode == null ? RepeatMode.NONE : repeatMode;
     }
 
-    public int getId() {
-        return id;
-    }
-    public long getStartEvent() {
+    public LocalDateTime getStartEvent() {
         return startEvent;
     }
-    public long getEndEvent() {
+    public LocalDateTime getEndEvent() {
         return endEvent;
     }
     public String getDescription() {
         return new String(description);
     }
-    public boolean isNotified() {
-        return notified;
+    public LocalDateTime getStart(){
+        return getStart();
     }
-    public RepeatMode getRepeatMode() {
-        return repeatMode;
-    }
-    public boolean isRepeating() {
-        return repeatMode != RepeatMode.NONE;
+    public LocalDateTime getEnd(){
+        return getEnd();
     }
 
-    public void setTimes(long startEvent, long endEvent) {
-        if (endEvent < startEvent) {
+    public void setTimes(LocalDateTime startEvent, LocalDateTime endEvent) {
+        if (endEvent.isBefore(startEvent)) {
             throw new IllegalArgumentException("Время окончания не может быть раньше времени начала");
         }
         this.startEvent = startEvent;
         this.endEvent = endEvent;
-        this.notified = false;
     }
 
     public void setDescription(String description) {
@@ -67,47 +57,5 @@ public class Event {
         this.description = description.trim();
     }
 
-    public void setNotified(boolean notified) {
-        this.notified = notified;
-    }
-
-    public void setRepeatMode(RepeatMode repeatMode) {
-        this.repeatMode = repeatMode == null ? RepeatMode.NONE : repeatMode;
-    }
-
-    public TaskStatus getStatus(long now) {
-        if (now < startEvent) return TaskStatus.UPCOMING;
-        if (now <= endEvent) return TaskStatus.ACTIVE;
-        return TaskStatus.FINISHED;
-    }
-
-    public static long toMillis(LocalDateTime dateTime) {
-        return dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-    }
-
-    public static LocalDateTime toDateTime(long millis) {
-        return LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault());
-    }
-
-    public static String formatTime(long millis) {
-        return toDateTime(millis).format(FORMATTER);
-    }
-    @Override
-    public String toString() {
-        StringBuilder result = new StringBuilder();
-
-        result.append("Напоминание: [")
-                .append(id).append("] ")
-                .append(description)
-                .append(" | идёт до ")
-                .append(formatTime(endEvent));
-
-        if (isRepeating()) {
-            result.append(" | повтор: ")
-                    .append(repeatMode.name());
-        }
-
-        return result.toString();
-    }
 
 }

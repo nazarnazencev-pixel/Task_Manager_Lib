@@ -1,249 +1,53 @@
 package ru.vsu.cs.oop26.g42.nazencev_n_yu.task_manager_lib;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-
+import java.util.*;
 
 public class TaskManager {
 
-    private static class Node {
-        Event event;
-        Node next;
-        Node prev;
-
-        Node(Event event) {
-            this.event = event;
-        }
-    }
-
-    private Node head;
-    private Node tail;
-    private int size;
+    private final List<Event> events;
     private int nextId;
-
-    private final StringBuffer pending;
-
     public TaskManager() {
-        head = null;
-        tail = null;
-        size = 0;
-        nextId = 1;
-        pending = new StringBuffer();
+        this.events = new ArrayList<>();
+        this.nextId = 1;
     }
 
-    public Event create(long start, long end, String description, RepeatMode mode) {
-        Event event = new Event(nextId++, start, end, description, mode);
-        add(event);
+    public Event create(LocalDateTime start, LocalDateTime end, String description) {
+        if (start == null || end == null) {
+            throw new IllegalArgumentException("Время начала и окончания обязательно");
+        }
+        if (!end.isAfter(start)) {
+            throw new IllegalArgumentException("Время окончания должно быть позже времени начала");
+        }
+        if (description == null || description.isEmpty()) {
+            throw new IllegalArgumentException("Описание не может быть пустым");
+        }
+        Event event = new Event(nextId++, start, end, description);
+        events.add(event);
         return event;
     }
 
-    public void add(Event event) {
-        if (event == null) {
-            throw new IllegalArgumentException("Событие не может быть null");
-        }
-        if (contains(event.getId())) {
-            throw new IllegalArgumentException("Событие с id=" + event.getId() + " уже существует");
-        }
-        Node node = new Node(event);
-        if (head == null) {
-            head = node;
-            tail = node;
-        } else {
-            tail.next = node;
-            node.prev = tail;
-            tail = node;
-        }
-        size++;
-        if (event.getId() >= nextId) {
-            nextId = event.getId() + 1;
-        }
+    public boolean remove(Event event) {
+        return events.remove(event);
     }
 
-    public boolean remove(int id) {
-        Node current = findNode(id);
-        if (current == null) {
-            return false;
+
+    public List<Event> getEventsInRange(LocalDateTime from, LocalDateTime to) {
+        if (from == null || to == null || !to.isAfter(from)) {
+            throw new IllegalArgumentException("Некорректный временной интервал");
         }
-        if (current.prev != null) {
-            current.prev.next = current.next;
-        } else {
-            head = current.next;
-        }
-        if (current.next != null) {
-            current.next.prev = current.prev;
-        } else {
-            tail = current.prev;
-        }
-        current.next = null;
-        current.prev = null;
-        size--;
-        return true;
-    }
-
-    public Event find(int id) {
-        Node node = findNode(id);
-        return node == null ? null : node.event;
-    }
-
-    private Node findNode(int id) {
-        Node current = head;
-        while (current != null) {
-            if (current.event.getId() == id) {
-                return current;
-            }
-            current = current.next;
-        }
-        return null;
-    }
-
-    public boolean contains(int id) {
-        return findNode(id) != null;
-    }
-
-    public Event[] checkEvents(long now) {
-        List<Event> fired = new ArrayList<>();
-
-        Node current = head;
-
-        while (current != null) {
-            Event event = current.event;
-
-            if (event.isRepeating() && now > event.getEndEvent()) {
-                advance(event, now);
-            }
-
-            if (!event.isNotified() && now >= event.getStartEvent()) {
-                event.setNotified(true);
-                fired.add(event);
-            }
-
-            current = current.next;
-        }
-
-        Event[] result = fired.toArray(new Event[0]);
-
-        appendPending(result);
-
-        return result;
-    }
-
-    private void appendPending(Event[] events) {
+        List<Event> result = new ArrayList<>();
         for (Event event : events) {
-            pending.append(event.toString()).append('\n');
-        }
-    }
-
-    private void advance(Event event, long now) {
-        LocalDateTime start = Event.toDateTime(event.getStartEvent());
-        LocalDateTime end = Event.toDateTime(event.getEndEvent());
-        int guard = 0;
-        while (Event.toMillis(end) < now && guard < 100000) {
-            start = plusInterval(start, event.getRepeatMode());
-            end = plusInterval(end, event.getRepeatMode());
-            guard++;
-        }
-        event.setTimes(Event.toMillis(start), Event.toMillis(end));
-        event.setNotified(false);
-    }
-
-    private LocalDateTime plusInterval(LocalDateTime time, RepeatMode mode) {
-        switch (mode) {
-            case MINUTELY:
-                return time.plusMinutes(1);
-            case HOURLY:
-                return time.plusHours(1);
-            case DAILY:
-                return time.plusDays(1);
-            default:
-                return time;
-        }
-    }
-
-    public synchronized String takeNotifications() {
-        if (pending.isEmpty()) {
-            return "";
-        }
-        String text = pending.toString();
-        pending.setLength(0);
-        return text;
-    }
-
-    public Event[] getAllSorted() {
-        Event[] array = toArray();
-        for (int i = 1; i < array.length; i++) {
-            Event key = array[i];
-            int j = i - 1;
-            while (j >= 0 && array[j].getStartEvent() > key.getStartEvent()) {
-                array[j + 1] = array[j];
-                j--;
-            }
-            array[j + 1] = key;
-        }
-        return array;
-    }
-
-    public Event[] filter(TaskFilter filter, long now) {
-        Event[] all = getAllSorted();
-        Event[] buffer = new Event[all.length];
-
-        int count = 0;
-
-        for (Event event : all) {
-            if (matches(event, filter, now)) {
-                buffer[count++] = event;
+            if (!event.getStart().isAfter(to) && !event.getEnd().isBefore(from)) {
+                result.add(event);
             }
         }
 
-        Event[] result = new Event[count];
-
-        for (int i = 0; i < count; i++) {
-            result[i] = buffer[i];
-        }
-
+        result.sort(Comparator.comparing(Event::getStart));
         return result;
-    }
-
-    private boolean matches(Event event, TaskFilter filter, long now) {
-        switch (filter) {
-            case UPCOMING:
-                return event.getStatus(now) == TaskStatus.UPCOMING;
-
-            case ACTIVE:
-                return event.getStatus(now) == TaskStatus.ACTIVE;
-
-            case FINISHED:
-                return event.getStatus(now) == TaskStatus.FINISHED;
-
-            case REPEATING:
-                return event.isRepeating();
-
-            case TODAY:
-                return Event.toDateTime(event.getStartEvent())
-                        .toLocalDate()
-                        .equals(Event.toDateTime(now).toLocalDate());
-
-            default:
-                return true;
-        }
-    }
-
-    private Event[] toArray() {
-        Event[] array = new Event[size];
-        Node current = head;
-        int i = 0;
-        while (current != null) {
-            array[i++] = current.event;
-            current = current.next;
-        }
-        return array;
     }
 
     public int size() {
-        return size;
-    }
-
-    public boolean isEmpty() {
-        return size == 0;
+        return events.size();
     }
 }
