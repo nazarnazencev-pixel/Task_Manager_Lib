@@ -1,6 +1,6 @@
 package ru.vsu.cs.oop26.g42.nazencev_n_yu.task_manager_lib;
 
-import java.time.LocalDateTime;
+import java.time.*;
 import java.util.*;
 
 public class TaskManager {
@@ -31,7 +31,6 @@ public class TaskManager {
         return events.remove(event);
     }
 
-
     public List<Event> getEventsInRange(LocalDateTime from, LocalDateTime to) {
         if (from == null || to == null || !to.isAfter(from)) {
             throw new IllegalArgumentException("Некорректный временной интервал");
@@ -42,12 +41,59 @@ public class TaskManager {
                 result.add(event);
             }
         }
-
         result.sort(Comparator.comparing(Event::getStartEvent));
         return result;
     }
 
+    public List<Occurrence> getOccurrences(LocalDateTime from, LocalDateTime to) {
+        checkRange(from, to);
+        List<Occurrence> result = new ArrayList<>();
+
+        for (Event event : events) {
+            Duration duration = Duration.between(event.getStartEvent(), event.getEndEvent());
+            for (LocalDateTime start : event.getStartsInRange(from, to)) {
+                LocalDateTime end = start.plus(duration);
+                result.add(new Occurrence(event, start, end));
+            }
+        }
+
+        Collections.sort(result);
+        return result;
+    }
+
+    public List<Notification> getReminders(LocalDateTime from, LocalDateTime to) {
+        checkRange(from, to);
+        List<Notification> result = new ArrayList<>();
+
+        for (Event event : events) {
+            Reminder reminder = event.getReminder();
+            if (reminder.isEmpty()) {
+                continue;
+            }
+            LocalDateTime searchTo = to.plus(reminder.getMaxLead());
+
+            for (LocalDateTime start : event.getStartsInRange(from, searchTo)) {
+                for (LocalDateTime time : reminder.getTimesInRange(start, from, to)) {
+                    result.add(new Notification(event, start, time));
+                }
+            }
+        }
+
+        Collections.sort(result);
+        return result;
+    }
+
+    public boolean isEmpty() {
+        return events.isEmpty();
+    }
+
     public int size() {
         return events.size();
+    }
+
+    private static void checkRange(LocalDateTime from, LocalDateTime to) {
+        if (from == null || to == null || !to.isAfter(from)) {
+            throw new IllegalArgumentException("Некорректный временной интервал");
+        }
     }
 }

@@ -12,8 +12,16 @@ public class Event {
     private String description;
     private Repet repet;
     private final Reminder reminder = new Reminder();
+    public static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+
 
     public Event(int id, LocalDateTime startEvent, LocalDateTime endEvent, String description) {
+        if (endEvent.isBefore(startEvent)) {
+            throw new IllegalArgumentException("Время окончания не может быть раньше времени начала");
+        }
+        if (description == null || description.trim().isEmpty()) {
+            throw new IllegalArgumentException("Описание не может быть пустым");
+        }
         this.id = id;
         this.startEvent = startEvent;
         this.endEvent = endEvent;
