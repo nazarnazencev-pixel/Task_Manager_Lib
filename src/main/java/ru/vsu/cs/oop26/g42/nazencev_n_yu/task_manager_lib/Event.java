@@ -14,12 +14,6 @@ public class Event {
     private final Reminder reminder = new Reminder();
 
     public Event(int id, LocalDateTime startEvent, LocalDateTime endEvent, String description) {
-        if (endEvent.isBefore(startEvent)) {
-            throw new IllegalArgumentException("Время окончания не может быть раньше времени начала");
-        }
-        if (description == null || description.trim().isEmpty()) {
-            throw new IllegalArgumentException("Описание не может быть пустым");
-        }
         this.id = id;
         this.startEvent = startEvent;
         this.endEvent = endEvent;
